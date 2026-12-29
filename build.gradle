@@ -1,0 +1,53 @@
+plugins {
+    id 'java'
+    id 'io.qameta.allure' version '4.3.1'
+}
+
+group = 'com.homebanking'
+version = '1.0.0'
+
+tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
+
+repositories { mavenCentral() }
+
+ext {
+    seleniumVersion   = '4.55.0'
+    cucumberVersion   = '8.1.0'
+    allureVersion     = '3.2.0'
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:6.1.3')
+    testImplementation platform("io.cucumber:cucumber-bom:$cucumberVersion")
+    testImplementation platform("io.qameta.allure:allure-bom:$allureVersion")
+
+    testImplementation "org.seleniumhq.selenium:selenium-java:$seleniumVersion"
+    testImplementation 'io.cucumber:cucumber-java'
+    testImplementation 'io.cucumber:cucumber-picocontainer'
+    testImplementation 'io.cucumber:cucumber-junit-platform-engine'
+    testImplementation 'org.junit.platform:junit-platform-suite'
+    testImplementation 'io.qameta.allure:allure-cucumber8-jvm'
+    testImplementation 'org.assertj:assertj-core:3.27.6'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+allure {
+    adapter { autoconfigure = false }
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    // Pasa -Pbrowser, -Pheadless, -Pthreads, -Ptags, -PbaseUrl a las pruebas
+    ['browser', 'headless', 'baseUrl'].each { key ->
+        if (project.hasProperty(key)) systemProperty key, project.property(key)
+    }
+    if (project.hasProperty('threads')) {
+        systemProperty 'cucumber.execution.parallel.config.fixed.parallelism', project.property('threads')
+        systemProperty 'cucumber.execution.parallel.config.fixed.max-pool-size', project.property('threads')
+    }
+    if (project.hasProperty('tags')) systemProperty 'cucumber.filter.tags', project.property('tags')
+    systemProperty 'allure.results.directory', layout.buildDirectory.dir('allure-results').get().asFile.path
+    testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat = 'full' }
+    outputs.upToDateWhen { false }
+}
+
